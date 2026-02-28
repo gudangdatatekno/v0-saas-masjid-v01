@@ -1,5 +1,8 @@
+// Tenant Context - React context for multi-tenant support
+// Laravel equivalent: Middleware for tenant resolution + config('tenant')
+
 import React, { createContext, useContext, useState, useCallback } from 'react'
-import { Tenant, User } from '@/types'
+import { Tenant, User } from '@/src/types'
 
 interface TenantContextType {
   currentTenant: Tenant | null
@@ -17,25 +20,31 @@ export const TenantProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const handleSetTenant = useCallback((tenant: Tenant) => {
     setCurrentTenant(tenant)
-    // Persist to localStorage for offline support
-    localStorage.setItem('currentTenant', JSON.stringify(tenant))
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('currentTenant', JSON.stringify(tenant))
+    }
   }, [])
 
   const handleSetUser = useCallback((user: User) => {
     setCurrentUser(user)
-    localStorage.setItem('currentUser', JSON.stringify(user))
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('currentUser', JSON.stringify(user))
+    }
   }, [])
 
   const handleLogout = useCallback(() => {
     setCurrentTenant(null)
     setCurrentUser(null)
-    localStorage.removeItem('currentTenant')
-    localStorage.removeItem('currentUser')
-    localStorage.removeItem('authToken')
+    if (typeof window !== 'undefined') {
+      localStorage.removeItem('currentTenant')
+      localStorage.removeItem('currentUser')
+      localStorage.removeItem('authToken')
+    }
   }, [])
 
   // Load from localStorage on mount
   React.useEffect(() => {
+    if (typeof window === 'undefined') return
     const tenant = localStorage.getItem('currentTenant')
     const user = localStorage.getItem('currentUser')
     if (tenant) setCurrentTenant(JSON.parse(tenant))

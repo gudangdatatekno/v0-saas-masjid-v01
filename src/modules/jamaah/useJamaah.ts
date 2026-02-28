@@ -1,8 +1,11 @@
+// Jamaah Hook - React presentation layer connector
+// Laravel equivalent: Livewire component / Controller
+
 import { useCallback, useEffect } from 'react'
-import { useJamaahStore, Jamaah } from '@/stores/jamaahStore'
+import { useJamaahStore } from '@/src/stores/jamaahStore'
 import { jamaahService } from './jamaahService'
-import { useTenant } from '@/context/TenantContext'
-import { PaginationParams } from '@/types'
+import { useTenant } from '@/src/context/TenantContext'
+import { PaginationParams, Jamaah } from '@/src/types'
 
 export const useJamaah = () => {
   const { currentTenant } = useTenant()
@@ -18,7 +21,7 @@ export const useJamaah = () => {
   )
 
   const create = useCallback(
-    (jamaah: Omit<Jamaah, 'id' | 'createdAt' | 'updatedAt'>) => {
+    (jamaah: Omit<Jamaah, 'id' | 'tenantId' | 'createdAt' | 'updatedAt'>) => {
       if (currentTenant) {
         return jamaahService.createJamaah(currentTenant.id, jamaah)
       }
@@ -46,7 +49,7 @@ export const useJamaah = () => {
   }, [loadJamaah])
 
   return {
-    jamaah: store.jamaah,
+    jamaah: store.items,
     total: store.total,
     pagination: store.pagination,
     isLoading: store.isLoading,

@@ -1,4 +1,5 @@
 // Utility functions for the application
+// Laravel equivalent: app/Helpers/helpers.php
 
 export const generateId = (): string => {
   return `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`
@@ -33,7 +34,6 @@ export const isOnline = (): boolean => {
   return typeof navigator !== 'undefined' ? navigator.onLine : true
 }
 
-// Pagination helpers
 export const calculateTotalPages = (total: number, limit: number): number => {
   return Math.ceil(total / limit)
 }
@@ -41,4 +41,18 @@ export const calculateTotalPages = (total: number, limit: number): number => {
 export const validateEmail = (email: string): boolean => {
   const re = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
   return re.test(email)
+}
+
+export const formatDateTime = (date: Date): string => {
+  return new Date(date).toLocaleDateString('id-ID', {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+}
+
+export const formatTime = (time: string): string => {
+  return time
 }

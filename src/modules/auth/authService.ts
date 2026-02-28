@@ -1,7 +1,9 @@
-import { User } from '@/types'
-import { useAuthStore } from '@/stores/authStore'
-import { authRepository, LoginCredentials } from './authRepository'
-import { useTenant } from '@/context/TenantContext'
+// Auth Service - orchestrates auth operations via AuthRepository
+// Laravel equivalent: app/Services/AuthService.php
+
+import { User } from '@/src/types'
+import { useAuthStore } from '@/src/stores/authStore'
+import { authRepository } from './authRepository'
 
 export class AuthService {
   async login(email: string, password: string): Promise<void> {
@@ -11,9 +13,6 @@ export class AuthService {
 
     try {
       const response = await authRepository.login({ email, password })
-      store.setUser(response.user)
-      // Store tenant context
-      const tenant = { id: response.user.tenantId, nama: 'Current Tenant' } as any
       store.setUser(response.user)
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Login failed'
@@ -30,7 +29,12 @@ export class AuthService {
     store.logout()
   }
 
-  async register(email: string, password: string, nama: string, tenantId: string): Promise<void> {
+  async register(
+    email: string,
+    password: string,
+    nama: string,
+    tenantId: string
+  ): Promise<void> {
     const store = useAuthStore.getState()
     store.setLoading(true)
     store.setError(undefined)

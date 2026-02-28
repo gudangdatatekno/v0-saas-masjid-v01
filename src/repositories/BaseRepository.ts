@@ -1,7 +1,10 @@
-import { IRepository, PaginationParams, PaginatedResponse } from '@/types'
-import { indexedDBDatasource } from '@/datasource/IndexedDBDatasource'
-import { apiDatasource } from '@/datasource/APIDatasource'
-import { isOnline } from '@/utils'
+// Base Repository - abstract class for all CRUD repositories
+// Laravel equivalent: app/Repositories/BaseRepository.php (abstract)
+
+import { IRepository, PaginationParams, PaginatedResponse } from '@/src/types'
+import { indexedDBDatasource } from '@/src/datasource/IndexedDBDatasource'
+import { apiDatasource } from '@/src/datasource/APIDatasource'
+import { isOnline } from '@/src/utils'
 
 export abstract class BaseRepository<T extends { id: string }> implements IRepository<T> {
   protected abstract storeName: string
@@ -40,12 +43,15 @@ export abstract class BaseRepository<T extends { id: string }> implements IRepos
       queryParams.append('tenantId', tenantId)
       if (params?.page) queryParams.append('page', params.page.toString())
       if (params?.limit) queryParams.append('limit', params.limit.toString())
+      if (params?.sortBy) queryParams.append('sortBy', params.sortBy)
+      if (params?.sortOrder) queryParams.append('sortOrder', params.sortOrder)
+      if (params?.search) queryParams.append('search', params.search)
 
       const remote = await apiDatasource.get<PaginatedResponse<T>>(
         `${this.apiEndpoint}?${queryParams.toString()}`
       )
 
-      // Clear local and sync remote
+      // Clear local cache and sync with remote
       await indexedDBDatasource.clear(this.storeName)
       for (const item of remote.data) {
         await indexedDBDatasource.create(this.storeName, item)
@@ -54,12 +60,18 @@ export abstract class BaseRepository<T extends { id: string }> implements IRepos
       return remote
     }
 
+    // Offline: paginate locally
+    const page = params?.page || 1
+    const limit = params?.limit || 10
+    const start = (page - 1) * limit
+    const paginatedData = local.slice(start, start + limit)
+
     return {
-      data: local,
+      data: paginatedData,
       total: local.length,
-      page: params?.page || 1,
-      limit: params?.limit || 10,
-      totalPages: Math.ceil(local.length / (params?.limit || 10)),
+      page,
+      limit,
+      totalPages: Math.ceil(local.length / limit),
     }
   }
 
@@ -106,7 +118,7 @@ export abstract class BaseRepository<T extends { id: string }> implements IRepos
           }
           await indexedDBDatasource.delete('sync_queue', item.id)
         } catch (error) {
-          console.error(`[v0] Failed to sync ${item.action}:`, error)
+          console.error(`Sync failed for ${item.action} on ${this.storeName}:`, error)
         }
       }
     }

@@ -1,13 +1,19 @@
+// Auth Store - pure state container (no business logic)
+// Laravel equivalent: Session state / Auth guard state
+//
+// IMPORTANT: All login/logout/register logic is handled by AuthService.
+// This store ONLY holds state. The useAuth hook is the entry point for components.
+
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import { AuthState, User } from '@/types'
+import { AuthState, User, Tenant } from '@/src/types'
 
 interface AuthStore extends AuthState {
-  login: (email: string, password: string) => Promise<void>
-  logout: () => void
   setUser: (user: User) => void
+  setTenant: (tenant: Tenant) => void
   setLoading: (loading: boolean) => void
   setError: (error?: string) => void
+  logout: () => void
 }
 
 export const useAuthStore = create<AuthStore>()(
@@ -19,38 +25,20 @@ export const useAuthStore = create<AuthStore>()(
       isLoading: false,
       error: undefined,
 
-      login: async (email: string, password: string) => {
-        set({ isLoading: true, error: undefined })
-        try {
-          // Mock login - replace with actual API call
-          // const response = await apiDatasource.post<{ user: User, token: string }>('/auth/login', {
-          //   email,
-          //   password,
-          // })
-          // apiDatasource.setToken(response.token)
-          // localStorage.setItem('authToken', response.token)
-          
-          await new Promise((resolve) => setTimeout(resolve, 500))
-          const mockUser: User = {
-            id: '1',
-            tenantId: '1',
-            email,
-            nama: email.split('@')[0],
-            role: 'admin',
-            createdAt: new Date(),
-            updatedAt: new Date(),
-          }
-          set({
-            user: mockUser,
-            isAuthenticated: true,
-            isLoading: false,
-          })
-        } catch (error) {
-          set({
-            error: error instanceof Error ? error.message : 'Login failed',
-            isLoading: false,
-          })
-        }
+      setUser: (user: User) => {
+        set({ user, isAuthenticated: true })
+      },
+
+      setTenant: (tenant: Tenant) => {
+        set({ tenant })
+      },
+
+      setLoading: (loading: boolean) => {
+        set({ isLoading: loading })
+      },
+
+      setError: (error?: string) => {
+        set({ error })
       },
 
       logout: () => {
@@ -60,19 +48,6 @@ export const useAuthStore = create<AuthStore>()(
           isAuthenticated: false,
           error: undefined,
         })
-        localStorage.removeItem('authToken')
-      },
-
-      setUser: (user: User) => {
-        set({ user, isAuthenticated: true })
-      },
-
-      setLoading: (loading: boolean) => {
-        set({ isLoading: loading })
-      },
-
-      setError: (error?: string) => {
-        set({ error })
       },
     }),
     {

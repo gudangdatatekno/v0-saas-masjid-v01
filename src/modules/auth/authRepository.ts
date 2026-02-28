@@ -1,23 +1,18 @@
-import { User } from '@/types'
-import { apiDatasource } from '@/datasource/APIDatasource'
-import { indexedDBDatasource } from '@/datasource/IndexedDBDatasource'
+// Auth Repository - implements IAuthRepository contract
+// Laravel equivalent: app/Repositories/AuthRepository.php
 
-export interface LoginCredentials {
-  email: string
-  password: string
-}
+import { User, IAuthRepository, LoginCredentials, AuthResponse } from '@/src/types'
+import { apiDatasource } from '@/src/datasource/APIDatasource'
+import { indexedDBDatasource } from '@/src/datasource/IndexedDBDatasource'
 
-export interface AuthResponse {
-  user: User
-  token: string
-}
-
-export class AuthRepository {
+export class AuthRepository implements IAuthRepository {
   async login(credentials: LoginCredentials): Promise<AuthResponse> {
     try {
       const response = await apiDatasource.post<AuthResponse>('/auth/login', credentials)
       apiDatasource.setToken(response.token)
-      localStorage.setItem('authToken', response.token)
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('authToken', response.token)
+      }
       await indexedDBDatasource.create('users', response.user)
       return response
     } catch (error) {
@@ -28,11 +23,11 @@ export class AuthRepository {
   async logout(): Promise<void> {
     try {
       apiDatasource.clearToken()
-      localStorage.removeItem('authToken')
-      const tx = (await (indexedDBDatasource as any).db).transaction('users', 'readwrite')
-      tx.objectStore('users').clear()
+      if (typeof window !== 'undefined') {
+        localStorage.removeItem('authToken')
+      }
     } catch (error) {
-      console.error('[v0] Logout error:', error)
+      console.error('Logout error:', error)
     }
   }
 
@@ -46,11 +41,15 @@ export class AuthRepository {
     }
   }
 
-  async register(data: Omit<User, 'id' | 'createdAt' | 'updatedAt'> & { password: string }): Promise<AuthResponse> {
+  async register(
+    data: Omit<User, 'id' | 'createdAt' | 'updatedAt'> & { password: string }
+  ): Promise<AuthResponse> {
     try {
       const response = await apiDatasource.post<AuthResponse>('/auth/register', data)
       apiDatasource.setToken(response.token)
-      localStorage.setItem('authToken', response.token)
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('authToken', response.token)
+      }
       await indexedDBDatasource.create('users', response.user)
       return response
     } catch (error) {
@@ -59,6 +58,8 @@ export class AuthRepository {
   }
 
   async restoreSession(): Promise<User | null> {
+    if (typeof window === 'undefined') return null
+
     const token = localStorage.getItem('authToken')
     if (!token) return null
 
@@ -66,8 +67,9 @@ export class AuthRepository {
       apiDatasource.setToken(token)
       const user = await this.getMe()
       return user
-    } catch (error) {
+    } catch {
       localStorage.removeItem('authToken')
+      apiDatasource.clearToken()
       return null
     }
   }

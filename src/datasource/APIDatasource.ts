@@ -1,9 +1,10 @@
 // API Datasource for server communication
+// Laravel equivalent: Http client / Guzzle wrapper
 
-import { ApiResponse } from '@/types'
+import { ApiResponse } from '@/src/types'
 
 export class APIDatasource {
-  private baseUrl = import.meta.env.VITE_API_URL || 'http://localhost:3000/api'
+  private baseUrl = process.env.NEXT_PUBLIC_API_URL || '/api'
   private token: string | null = null
 
   setToken(token: string): void {
@@ -12,6 +13,10 @@ export class APIDatasource {
 
   clearToken(): void {
     this.token = null
+  }
+
+  getToken(): string | null {
+    return this.token
   }
 
   private getHeaders(): HeadersInit {
@@ -24,23 +29,29 @@ export class APIDatasource {
     return headers
   }
 
-  async post<T>(endpoint: string, data: any): Promise<T> {
+  private async handleResponse<T>(response: Response): Promise<T> {
+    if (!response.ok) {
+      const errorBody = await response.text().catch(() => '')
+      throw new Error(
+        `API Error [${response.status}]: ${response.statusText}${errorBody ? ` - ${errorBody}` : ''}`
+      )
+    }
+
+    const result: ApiResponse<T> = await response.json()
+    if (!result.success) {
+      throw new Error(result.error || 'Unknown API error')
+    }
+
+    return result.data!
+  }
+
+  async post<T>(endpoint: string, data: unknown): Promise<T> {
     const response = await fetch(`${this.baseUrl}${endpoint}`, {
       method: 'POST',
       headers: this.getHeaders(),
       body: JSON.stringify(data),
     })
-
-    if (!response.ok) {
-      throw new Error(`API Error: ${response.statusText}`)
-    }
-
-    const result: ApiResponse<T> = await response.json()
-    if (!result.success) {
-      throw new Error(result.error || 'Unknown error')
-    }
-
-    return result.data!
+    return this.handleResponse<T>(response)
   }
 
   async get<T>(endpoint: string): Promise<T> {
@@ -48,36 +59,25 @@ export class APIDatasource {
       method: 'GET',
       headers: this.getHeaders(),
     })
-
-    if (!response.ok) {
-      throw new Error(`API Error: ${response.statusText}`)
-    }
-
-    const result: ApiResponse<T> = await response.json()
-    if (!result.success) {
-      throw new Error(result.error || 'Unknown error')
-    }
-
-    return result.data!
+    return this.handleResponse<T>(response)
   }
 
-  async put<T>(endpoint: string, data: any): Promise<T> {
+  async put<T>(endpoint: string, data: unknown): Promise<T> {
     const response = await fetch(`${this.baseUrl}${endpoint}`, {
       method: 'PUT',
       headers: this.getHeaders(),
       body: JSON.stringify(data),
     })
+    return this.handleResponse<T>(response)
+  }
 
-    if (!response.ok) {
-      throw new Error(`API Error: ${response.statusText}`)
-    }
-
-    const result: ApiResponse<T> = await response.json()
-    if (!result.success) {
-      throw new Error(result.error || 'Unknown error')
-    }
-
-    return result.data!
+  async patch<T>(endpoint: string, data: unknown): Promise<T> {
+    const response = await fetch(`${this.baseUrl}${endpoint}`, {
+      method: 'PATCH',
+      headers: this.getHeaders(),
+      body: JSON.stringify(data),
+    })
+    return this.handleResponse<T>(response)
   }
 
   async delete(endpoint: string): Promise<void> {
@@ -87,7 +87,7 @@ export class APIDatasource {
     })
 
     if (!response.ok) {
-      throw new Error(`API Error: ${response.statusText}`)
+      throw new Error(`API Error [${response.status}]: ${response.statusText}`)
     }
   }
 }
